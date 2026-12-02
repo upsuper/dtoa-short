@@ -134,3 +134,15 @@ fn exponent_part_handling() {
     // Regression test for assertion failure (https://bugzilla.mozilla.org/show_bug.cgi?id=1402419)
     assert_expected_serialization(-8192e17_f32, "-819200000000000000000");
 }
+
+#[test]
+fn nonfinite_handling() {
+    assert_expected_serialization(f32::NAN, "NaN");
+    assert_expected_serialization(-f32::NAN, "NaN");
+    assert_expected_serialization(f32::INFINITY, "inf");
+    assert_expected_serialization(f32::NEG_INFINITY, "-inf");
+    assert_expected_serialization(f64::NAN, "NaN");
+    assert_expected_serialization(-f64::NAN, "NaN");
+    assert_expected_serialization(f64::INFINITY, "inf");
+    assert_expected_serialization(f64::NEG_INFINITY, "-inf");
+}

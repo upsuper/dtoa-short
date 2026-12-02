@@ -40,14 +40,32 @@ pub trait Floating : dtoa::Float {
     fn write<W: Write>(self, dest: &mut W) -> DtoaResult;
 }
 
+fn write_nonfinite<W: Write>(dest: &mut W, is_nan: bool, is_neg: bool) -> DtoaResult {
+    let s = if is_nan {
+        "NaN"
+    } else if is_neg {
+        "-inf"
+    } else {
+        "inf"
+    };
+    dest.write_str(s)?;
+    Ok(Notation::integer())
+}
+
 impl Floating for f32 {
     fn write<W: Write>(self, dest: &mut W) -> DtoaResult {
+        if !self.is_finite() {
+            return write_nonfinite(dest, self.is_nan(), self.is_sign_negative());
+        }
         write_with_prec(dest, self, 6)
     }
 }
 
 impl Floating for f64 {
     fn write<W: Write>(self, dest: &mut W) -> DtoaResult {
+        if !self.is_finite() {
+            return write_nonfinite(dest, self.is_nan(), self.is_sign_negative());
+        }
         write_with_prec(dest, self, 15)
     }
 }
