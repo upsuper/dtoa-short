@@ -137,12 +137,17 @@ fn exponent_part_handling() {
 
 #[test]
 fn nonfinite_handling() {
-    assert_expected_serialization(f32::NAN, "NaN");
-    assert_expected_serialization(-f32::NAN, "NaN");
-    assert_expected_serialization(f32::INFINITY, "inf");
-    assert_expected_serialization(f32::NEG_INFINITY, "-inf");
-    assert_expected_serialization(f64::NAN, "NaN");
-    assert_expected_serialization(-f64::NAN, "NaN");
-    assert_expected_serialization(f64::INFINITY, "inf");
-    assert_expected_serialization(f64::NEG_INFINITY, "-inf");
+    fn assert_nonfinite_err<V: dtoa_short::Floating>(v: V) {
+        let mut s = String::new();
+        assert!(dtoa_short::write(&mut s, v).is_err());
+        assert!(s.is_empty());
+    }
+    assert_nonfinite_err(f32::NAN);
+    assert_nonfinite_err(-f32::NAN);
+    assert_nonfinite_err(f32::INFINITY);
+    assert_nonfinite_err(f32::NEG_INFINITY);
+    assert_nonfinite_err(f64::NAN);
+    assert_nonfinite_err(-f64::NAN);
+    assert_nonfinite_err(f64::INFINITY);
+    assert_nonfinite_err(f64::NEG_INFINITY);
 }
