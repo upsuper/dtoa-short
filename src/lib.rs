@@ -10,6 +10,9 @@ use core::fmt::Write;
 use core::{fmt, str};
 
 /// Format the given `value` into `dest` and return the notation it uses.
+///
+/// Returns [`Error::NonFinite`] without writing if `value` is NaN or infinite,
+/// or [`Error::Format`] if writing to `dest` fails.
 #[inline]
 pub fn write<W: Write, V: Floating>(dest: &mut W, value: V) -> DtoaResult {
     Floating::write(value, dest)
@@ -33,26 +36,89 @@ impl Notation {
     }
 }
 
-/// Result of formatting the number.
-pub type DtoaResult = Result<Notation, fmt::Error>;
+/// An error returned when formatting a floating-point number.
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub enum Error {
+    /// The number is NaN or infinite.
+    NonFinite,
+    /// The destination failed to write the formatted number.
+    Format(fmt::Error),
+}
 
-pub trait Floating : dtoa::Float {
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Error::NonFinite => f.write_str("cannot format a non-finite number"),
+            Error::Format(err) => fmt::Display::fmt(err, f),
+        }
+    }
+}
+
+impl From<fmt::Error> for Error {
+    fn from(err: fmt::Error) -> Self {
+        Error::Format(err)
+    }
+}
+
+/// Result of formatting the number.
+pub type DtoaResult = Result<Notation, Error>;
+
+/// A floating-point number that can be formatted with reduced precision.
+pub trait Floating: dtoa::Float {
+    /// Format this number into `dest` and return the notation it uses.
+    ///
+    /// Returns [`Error::NonFinite`] without writing if the number is NaN or
+    /// infinite, or [`Error::Format`] if writing to `dest` fails.
     fn write<W: Write>(self, dest: &mut W) -> DtoaResult;
+
+    /// Format this number into `dest` without checking whether it is finite.
+    ///
+    /// Returns the notation on success, or the destination's [`fmt::Error`]
+    /// if writing fails.
+    ///
+    /// If the input is NaN or infinity, the output is a well-formatted but
+    /// unspecified numerical value. Use [`Floating::write`] to reject those
+    /// inputs.
+    ///
+    /// ```
+    /// use dtoa_short::Floating;
+    ///
+    /// let mut dest = String::new();
+    /// 1.25_f64.write_unchecked(&mut dest).unwrap();
+    /// assert_eq!(dest, "1.25");
+    /// ```
+    fn write_unchecked<W: Write>(self, dest: &mut W) -> Result<Notation, fmt::Error>;
 }
 
 impl Floating for f32 {
     fn write<W: Write>(self, dest: &mut W) -> DtoaResult {
+        if self.is_finite() {
+            self.write_unchecked(dest).map_err(Error::Format)
+        } else {
+            Err(Error::NonFinite)
+        }
+    }
+
+    fn write_unchecked<W: Write>(self, dest: &mut W) -> Result<Notation, fmt::Error> {
         write_with_prec(dest, self, 6)
     }
 }
 
 impl Floating for f64 {
     fn write<W: Write>(self, dest: &mut W) -> DtoaResult {
+        if self.is_finite() {
+            self.write_unchecked(dest).map_err(Error::Format)
+        } else {
+            Err(Error::NonFinite)
+        }
+    }
+
+    fn write_unchecked<W: Write>(self, dest: &mut W) -> Result<Notation, fmt::Error> {
         write_with_prec(dest, self, 15)
     }
 }
 
-fn write_with_prec<W, V>(dest: &mut W, value: V, prec: usize) -> DtoaResult
+fn write_with_prec<W, V>(dest: &mut W, value: V, prec: usize) -> Result<Notation, fmt::Error>
 where
     W: Write,
     V: dtoa::Float

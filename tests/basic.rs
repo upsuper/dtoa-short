@@ -6,8 +6,9 @@ extern crate dtoa;
 extern crate dtoa_short;
 extern crate float_cmp;
 
-use dtoa_short::{Floating, Notation};
+use dtoa_short::{Error, Floating, Notation};
 use float_cmp::ApproxEqUlps;
+use std::fmt;
 use std::ops::Range;
 
 struct SimpleNumberGenerator {
@@ -133,4 +134,42 @@ fn exponent_part_handling() {
     assert_expected_serialization(-9.999999e-30_f32, "-10e-30");
     // Regression test for assertion failure (https://bugzilla.mozilla.org/show_bug.cgi?id=1402419)
     assert_expected_serialization(-8192e17_f32, "-819200000000000000000");
+}
+
+#[test]
+fn nonfinite_handling() {
+    fn assert_nonfinite_err<V: Floating>(value: V) {
+        let mut output = String::new();
+        assert_eq!(dtoa_short::write(&mut output, value), Err(Error::NonFinite));
+        assert!(output.is_empty());
+    }
+
+    assert_nonfinite_err(f32::NAN);
+    assert_nonfinite_err(-f32::NAN);
+    assert_nonfinite_err(f32::INFINITY);
+    assert_nonfinite_err(f32::NEG_INFINITY);
+    assert_nonfinite_err(f64::NAN);
+    assert_nonfinite_err(-f64::NAN);
+    assert_nonfinite_err(f64::INFINITY);
+    assert_nonfinite_err(f64::NEG_INFINITY);
+}
+
+#[test]
+fn formatting_error() {
+    struct FailingWriter;
+
+    impl fmt::Write for FailingWriter {
+        fn write_str(&mut self, _: &str) -> fmt::Result {
+            Err(fmt::Error)
+        }
+    }
+
+    assert_eq!(
+        dtoa_short::write(&mut FailingWriter, 1.0_f64),
+        Err(Error::Format(fmt::Error))
+    );
+    assert_eq!(
+        1.0_f64.write_unchecked(&mut FailingWriter),
+        Err(fmt::Error)
+    );
 }
